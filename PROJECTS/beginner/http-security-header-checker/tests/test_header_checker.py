@@ -111,9 +111,9 @@ class HeaderScoringTests(unittest.TestCase):
         self.assertEqual(result["status"], "REVIEW")
         self.assertEqual(report["checklist_score"], 0)
 
-    # Even when none of the headers are returned, all seven rules are checked.
+    # Even when none of the headers are returned, all nine rules are checked.
     @patch("header_checker.requests.get")
-    def test_all_seven_headers_are_counted(self, mock_get):
+    def test_all_nine_headers_are_counted(self, mock_get):
         # Build the response that requests.get would normally return.
         response = Mock()
         response.url = "https://example.com/"
@@ -124,8 +124,8 @@ class HeaderScoringTests(unittest.TestCase):
 
         report = inspect_headers("https://example.com")
 
-        self.assertEqual(len(report["headers"]), 7)
-        self.assertEqual(report["checklist_possible"], 7)
+        self.assertEqual(len(report["headers"]), 9)
+        self.assertEqual(report["checklist_possible"], 9)
         self.assertEqual(report["checklist_score"], 0)
 
     # A correct nosniff value should count as one successful check.
@@ -142,7 +142,7 @@ class HeaderScoringTests(unittest.TestCase):
         report = inspect_headers("https://example.com")
 
         self.assertEqual(report["checklist_score"], 1)
-        self.assertEqual(report["checklist_possible"], 7)
+        self.assertEqual(report["checklist_possible"], 9)
 
     # HSTS is checked on HTTPS, and max-age must contain a number.
     @patch("header_checker.requests.get")
@@ -266,9 +266,105 @@ class HeaderScoringTests(unittest.TestCase):
         self.assertEqual(result["status"], "REVIEW")
         self.assertEqual(report["checklist_score"], 0)
 
-    # Keep the score in sync with the seven headers listed in HEADER_RULES.
-    def test_all_seven_rules_are_included_in_score(self):
-        self.assertEqual(len(HEADER_RULES), 7)
+
+    # CORP controls which origins may load a resource.
+    @patch("header_checker.requests.get")
+    def test_valid_corp_policy_is_present(self, mock_get):
+        response = Mock()
+        response.url = "https://example.com/"
+        response.status_code = 200
+        response.history = []
+        response.headers = {"Cross-Origin-Resource-Policy": "same-site"}
+        mock_get.return_value = response
+
+        report = inspect_headers("https://example.com")
+        result = next(
+            item for item in report["headers"]
+            if item["header"] == "Cross-Origin-Resource-Policy"
+        )
+
+        self.assertEqual(result["status"], "PRESENT")
+        self.assertEqual(report["checklist_score"], 1)
+
+    # Unknown CORP values should be flagged for review.
+    @patch("header_checker.requests.get")
+    def test_invalid_corp_policy_needs_review(self, mock_get):
+        response = Mock()
+        response.url = "https://example.com/"
+        response.status_code = 200
+        response.history = []
+        response.headers = {"Cross-Origin-Resource-Policy": "invalid"}
+        mock_get.return_value = response
+
+        report = inspect_headers("https://example.com")
+        result = next(
+            item for item in report["headers"]
+            if item["header"] == "Cross-Origin-Resource-Policy"
+        )
+
+        self.assertEqual(result["status"], "REVIEW")
+        self.assertEqual(report["checklist_score"], 0)
+
+    # COEP accepts require-corp, credentialless, and unsafe-none.
+    @patch("header_checker.requests.get")
+    def test_valid_coep_policy_is_present(self, mock_get):
+        response = Mock()
+        response.url = "https://example.com/"
+        response.status_code = 200
+        response.history = []
+        response.headers = {"Cross-Origin-Embedder-Policy": "require-corp"}
+        mock_get.return_value = response
+
+        report = inspect_headers("https://example.com")
+        result = next(
+            item for item in report["headers"]
+            if item["header"] == "Cross-Origin-Embedder-Policy"
+        )
+
+        self.assertEqual(result["status"], "PRESENT")
+        self.assertEqual(report["checklist_score"], 1)
+
+    # unsafe-none is a valid COEP value, but it does not enable isolation.
+    @patch("header_checker.requests.get")
+    def test_coep_unsafe_none_is_recognized_with_note(self, mock_get):
+        response = Mock()
+        response.url = "https://example.com/"
+        response.status_code = 200
+        response.history = []
+        response.headers = {"Cross-Origin-Embedder-Policy": "unsafe-none"}
+        mock_get.return_value = response
+
+        report = inspect_headers("https://example.com")
+        result = next(
+            item for item in report["headers"]
+            if item["header"] == "Cross-Origin-Embedder-Policy"
+        )
+
+        self.assertEqual(result["status"], "PRESENT")
+        self.assertIn("does not enable cross-origin isolation", result["purpose"])
+
+    # An unrecognized COEP value should be flagged for review.
+    @patch("header_checker.requests.get")
+    def test_invalid_coep_policy_needs_review(self, mock_get):
+        response = Mock()
+        response.url = "https://example.com/"
+        response.status_code = 200
+        response.history = []
+        response.headers = {"Cross-Origin-Embedder-Policy": "invalid"}
+        mock_get.return_value = response
+
+        report = inspect_headers("https://example.com")
+        result = next(
+            item for item in report["headers"]
+            if item["header"] == "Cross-Origin-Embedder-Policy"
+        )
+
+        self.assertEqual(result["status"], "REVIEW")
+        self.assertEqual(report["checklist_score"], 0)
+
+    # Keep the score in sync with the nine headers listed in HEADER_RULES.
+    def test_all_nine_rules_are_included_in_score(self):
+        self.assertEqual(len(HEADER_RULES), 9)
         self.assertTrue(all(rule[3] for rule in HEADER_RULES))
 
     # max-age is required for an HSTS policy to be useful.

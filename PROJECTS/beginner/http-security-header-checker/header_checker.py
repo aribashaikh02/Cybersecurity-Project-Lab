@@ -61,6 +61,18 @@ HEADER_RULES = [
         "Review whether `same-origin` or another value fits authentication, popup, and integration flows.",
         True,
     ),
+    (
+        "Cross-Origin-Resource-Policy",
+        "Controls which origins may load a response as a resource.",
+        "Choose `same-origin`, `same-site`, or `cross-origin` based on who should be able to load the resource.",
+        True,
+    ),
+    (
+        "Cross-Origin-Embedder-Policy",
+        "Controls whether a document can load cross-origin resources that do not explicitly permit embedding.",
+        "Consider `require-corp` or `credentialless` when cross-origin isolation is needed; check resource compatibility first.",
+        True,
+    ),
 ]
 
 
@@ -159,7 +171,7 @@ def inspect_headers(url: str) -> dict:
                 "strict-origin-when-cross-origin",
                 "unsafe-url",
             }
-            # collect recognized values first, then check whether the list is empty.
+            # Collect recognized values first, then check whether the list is empty.
             policies = [part.strip().lower() for part in value.split(",")]
             recognized_policies = [
                 policy for policy in policies
@@ -184,13 +196,32 @@ def inspect_headers(url: str) -> dict:
                 status = "REVIEW"
                 note = "The Cross-Origin-Opener-Policy value is not recognized."
 
+        # CORP accepts one of three standard resource-sharing policies.
+        elif value and name == "Cross-Origin-Resource-Policy":
+            valid_policies = {"same-origin", "same-site", "cross-origin"}
+            policy = value.strip().lower()
+
+            if policy not in valid_policies:
+                status = "REVIEW"
+                note = "The Cross-Origin-Resource-Policy value is not recognized."
+
+        # COEP controls how a document may load cross-origin resources.
+        elif value and name == "Cross-Origin-Embedder-Policy":
+            valid_policies = {"unsafe-none", "require-corp", "credentialless"}
+            # Reporting parameters may follow the policy after a semicolon.
+            policy = value.split(";", 1)[0].strip().lower()
+
+            if policy not in valid_policies:
+                status = "REVIEW"
+                note = "The Cross-Origin-Embedder-Policy value is not recognized."
+            elif policy == "unsafe-none":
+                note = "The value is valid, but unsafe-none does not enable cross-origin isolation."
+
         # Only headers marked as countable contribute to the checklist score.
         if counted:
             possible += 1
             if status == "PRESENT":
                 score += 1
-        # Count only headers that are eligible for the checklist score.
-        # score increases only when an eligible header has status PRESENT. REVIEW, MISSING, and INFO don't earn a point.
 
         # Keep the result for this header so it can be printed or saved as JSON.
         results.append(

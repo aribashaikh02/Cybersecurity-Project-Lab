@@ -3,7 +3,8 @@
 A beginner-friendly Python CLI that reviews common HTTP security response headers for a website you own or are authorized to assess.
 
 ## Features
-- Checks common browser security headers
+- Checks nine common browser security response headers
+- Performs basic value validation for selected headers, including CORP and COEP
 - Follows redirects and reports the final URL
 - Explains each header and offers practical remediation hints
 - Writes a JSON report
@@ -45,7 +46,10 @@ Only check websites you own or are authorized to assess.
 The score is an educational checklist, not a formal security rating. Header presence does not prove that the policy is effective.
 
 ## Headers checked
-`Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and `Cross-Origin-Opener-Policy`.
+`Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, and `Cross-Origin-Embedder-Policy`.
+
+## Project overview
+See [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) for the objective, security context, explanation of all nine headers, workflow, testing approach, and limitations.
 
 ## Limitations
 This checks response headers only. It does not crawl pages, test exploitability, inspect application code, or replace a professional security assessment. HSTS is assessed only when the final response is HTTPS.
